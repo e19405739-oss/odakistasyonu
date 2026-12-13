@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OdakIstasyonu — Pomodoro Zamanlayıcı & Ambiyans Ses Stüdyosu</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: radial-gradient(circle at top, #0f172a 0%, #020617 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            padding: 24px 14px;
+        }
+
+        .container {
+            max-width: 1020px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        header h1 {
+            font-size: 2rem;
+            background: linear-gradient(90deg, #38bdf8, #34d399, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-top: 6px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .card {
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 22px;
+            padding: 22px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .mode-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 22px;
+            flex-wrap: wrap;
+        }
+
+        .mode-btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #1e293b;
+            color: #cbd5e1;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: #0284c7;
+            border-color: #38bdf8;
+            color: #fff;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
+        }
+
+        .timer-ring-wrap {
+            position: relative;
+            width: 250px;
+            height: 250px;
+            margin: 0 auto 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .timer-ring-wrap svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: rotate(-90deg);
+        }
+
+        .timer-display {
+            text-align: center;
+            z-index: 2;
+        }
+
+        .time-text {
+            font-size: 3.4rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .phase-label {
+            font-size: 0.85rem;
+            color: #38bdf8;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        .timer-controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .btn-main {
+            padding: 12px 28px;
+            border-radius: 12px;
+            border: none;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            background: linear-gradient(90deg, #10b981, #059669);
+            color: #fff;
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+            transition: transform 0.15s;
+        }
+
+        .btn-main.running {
+            background: linear-gradient(90deg, #f59e0b, #d97706);
+            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+        }
+
+        .btn-main:active {
+            transform: scale(0.96);
+        }
+
+        .btn-reset {
+            padding: 12px 18px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.08);
+            color: #e2e8f0;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+        }
+
+        .stat-box {
+            background: rgba(2, 6, 23, 0.6);
+            padding: 10px;
+            border-radius: 12px;
+        }
+
+        .stat-box span {
+            display: block;
+            font-size: 0.76rem;
+            color: #94a3b8;
+        }
+
+        .stat-box strong {
+            font-size: 1.25rem;
+            color: #34d399;
+        }
+
+        /* Sağ Kolon: Ambiyans Ses Mikseri & Görevler */
+        .section-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sound-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 22px;
+        }
+
+        .sound-item {
+            background: rgba(2, 6, 23, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .sound-name {
+            font-size: 0.88rem;
+            font-weight: 600;
+            min-width: 125px;
+        }
+
+        .sound-item input[type="range"] {
+            flex: 1;
+            accent-color: #38bdf8;
+            cursor: pointer;
+        }
+
+        .task-form {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .task-form input {
+            flex: 1;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: #020617;
+            color: #f8fafc;
+            font-size: 0.88rem;
+            outline: none;
+            user-select: text;
+        }
+
+        .task-form button {
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: none;
+            background: #0284c7;
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 190px;
+            overflow-y: auto;
+        }
+
+        .task-row {
+            background: rgba(30, 41, 59, 0.6);
+            padding: 9px 12px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 0.86rem;
+            cursor: pointer;
+        }
+
+        .task-row.done span {
+            text-decoration: line-through;
+            color: #64748b;
+        }
+
+        .del-task {
+            background: none;
+            border: none;
+            color: #f87171;
+            cursor: pointer;
+            font-weight: 700;
+            padding: 2px 6px;
+        }
+
+        footer {
+            text-align: center;
+            color: #64748b;
+            font-size: 0.8rem;
+            margin-top: 22px;
+        }
+
+        @media (max-width: 820px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>OdakIstasyonu — Pomodoro & Canlı Ambiyans Ses Stüdyosu</h1>
+            <p>Derin odaklanma zamanlayıcısı, görev takip listesi ve Web Audio API ile üretilen doğa/beyaz gürültü mikseri</p>
+        </header>
+
+        <div class="grid">
+            <!-- Sol: Pomodoro Zamanlayıcı -->
+            <div class="card">
+                <div class="mode-tabs">
+                    <button class="mode-btn active" data-mins="25" data-label="Derin Odaklanma">🎯 Odaklan (25 dk)</button>
+                    <button class="mode-btn" data-mins="5" data-label="Kısa Mola">☕ Kısa Mola (5 dk)</button>
+                    <button class="mode-btn" data-mins="15" data-label="Uzun Mola">🌿 Uzun Mola (15 dk)</button>
+                </div>
+
+                <div class="timer-ring-wrap">
+                    <svg width="250" height="250">
+                        <circle cx="125" cy="125" r="112" stroke="rgba(255,255,255,0.08)" stroke-width="10" fill="none" />
+                        <circle id="progressRing" cx="125" cy="125" r="112" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" fill="none"
+                            stroke-dasharray="703.7" stroke-dashoffset="0" />
+                    </svg>
+                    <div class="timer-display">
+                        <div class="time-text" id="timeText">25:00</div>
+                        <div class="phase-label" id="phaseLabel">Derin Odaklanma</div>
+                    </div>
+                </div>
+
+                <div class="timer-controls">
+                    <button id="startPauseBtn" class="btn-main">▶ Başlat</button>
+                    <button id="resetBtn" class="btn-reset">↺ Sıfırla</button>
+                </div>
+
+                <div class="stats-bar">
+                    <div class="stat-box">
+                        <span>Tamamlanan Oturum</span>
+                        <strong id="sessionCount">0</strong>
+                    </div>
+                    <div class="stat-box">
+                        <span>Toplam Odak Süresi</span>
+                        <strong id="totalMinutes">0 dk</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ: Ambiyans Ses Mikseri & Görevler -->
+            <div class="card">
+                <div class="section-title">
+                    <span>🎧 Canlı Ambiyans Ses Mikseri (MP3 Yok)</span>
+                </div>
+                <div class="sound-list">
+                    <div class="sound-item">
+                        <span class="sound-name">🌧️ Yağmur Sesi</span>
+                        <input type="range" id="volRain" min="0" max="1" step="0.02" value="0">
+                    </div>
+                    <div class="sound-item">
+                        <span class="sound-name">🌊 Okyanus Dalgası</span>
+                        <input type="range" id="volOcean" min="0" max="1" step="0.02" value="0">
+                    </div>
+                    <div class="sound-item">
+                        <span class="sound-name">🚀 Uzay Gemisi Uğultusu</span>
+                        <input type="range" id="volSpace" min="0" max="1" step="0.02" value="0">
+                    </div>
+                    <div class="sound-item">
+                        <span class="sound-name">📻 Kahverengi Gürültü</span>
+                        <input type="range" id="volBrown" min="0" max="1" step="0.02" value="0">
+                    </div>
+                </div>
+
+                <div class="section-title">
+                    <span>✅ Oturum Görevleri</span>
+                </div>
+                <form class="task-form" id="taskForm">
+                    <input type="text" id="taskInput" placeholder="Bu oturumda ne tamamlayacaksın?">
+                    <button type="submit">Ekle</button>
+                </form>
+                <div class="task-list" id="taskList"></div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Saf JavaScript & Web Audio API Sentez Motoru — Harici Ses Dosyası veya Kütüphane Kullanılmamıştır</p>
+        </footer>
+    </div>
+
+    <script>
+        /* Web Audio API ile Gerçek Zamanlı Doğa & Ambiyans Ses Üreteci */
+        let audioCtx = null;
+        const soundNodes = {};
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                setupAmbientGenerators();
+            }
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume();
+            }
+        }
+
+        function createNoiseSource(type) {
+            const bufferSize = audioCtx.sampleRate * 3;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = buffer.getChannelData(0);
+            let lastOut = 0.0;
+
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                if (type === "brown") {
+                    output[i] = (lastOut + (0.02 * white)) / 1.02;
+                    lastOut = output[i];
+                    output[i] *= 3.2;
+                } else {
+                    output[i] = white;
+                }
+            }
+
+            const src = audioCtx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            return src;
+        }
+
+        function setupAmbientGenerators() {
+            // 1. Yağmur (Yüksek geçişli pembe/beyaz gürültü)
+            const rainSrc = createNoiseSource("white");
+            const rainFilter = audioCtx.createBiquadFilter();
+            rainFilter.type = "bandpass";
+            rainFilter.frequency.value = 1100;
+            rainFilter.Q.value = 0.7;
+            const rainGain = audioCtx.createGain();
+            rainGain.gain.value = 0;
+            rainSrc.connect(rainFilter);
+            rainFilter.connect(rainGain);
+            rainGain.connect(audioCtx.destination);
+            rainSrc.start();
+            soundNodes.rain = rainGain;
+
+            // 2. Okyanus Dalgası (LFO modülasyonlu alçak geçiren gürültü)
+            const oceanSrc = createNoiseSource("brown");
+            const oceanFilter = audioCtx.createBiquadFilter();
+            oceanFilter.type = "lowpass";
+            oceanFilter.frequency.value = 380;
+            const oceanGain = audioCtx.createGain();
+            oceanGain.gain.value = 0;
+
+            const lfo = audioCtx.createOscillator();
+            lfo.frequency.value = 0.12; // Yavaş dalga ritmi
+            const lfoGain = audioCtx.createGain();
+            lfoGain.gain.value = 180;
+            lfo.connect(lfoGain);
+            lfoGain.connect(oceanFilter.frequency);
+
+            oceanSrc.connect(oceanFilter);
+            oceanFilter.connect(oceanGain);
+            oceanGain.connect(audioCtx.destination);
+            oceanSrc.start();
+            lfo.start();
+            soundNodes.ocean = oceanGain;
+
+            // 3. Uzay Gemisi Derin Uğultu (Çift düşük frekans osilatör)
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            osc1.type = "sine";
+            osc2.type = "triangle";
+            osc1.frequency.value = 62;
+            osc2.frequency.value = 93;
+            const spaceFilter = audioCtx.createBiquadFilter();
+            spaceFilter.type = "lowpass";
+            spaceFilter.frequency.value = 140;
+            const spaceGain = audioCtx.createGain();
+            spaceGain.gain.value = 0;
+            osc1.connect(spaceFilter);
+            osc2.connect(spaceFilter);
+            spaceFilter.connect(spaceGain);
+            spaceGain.connect(audioCtx.destination);
+            osc1.start();
+            osc2.start();
+            soundNodes.space = spaceGain;
+
+            // 4. Saf Kahverengi Gürültü
+            const brownSrc = createNoiseSource("brown");
+            const brownGain = audioCtx.createGain();
+            brownGain.gain.value = 0;
+            brownSrc.connect(brownGain);
+            brownGain.connect(audioCtx.destination);
+            brownSrc.start();
+            soundNodes.brown = brownGain;
+        }
+
+        function bindVolume(sliderId, key, maxGain) {
+            document.getElementById(sliderId).addEventListener("input", (e) => {
+                ensureAudio();
+                const val = Number(e.target.value);
+                if (soundNodes[key]) {
+                    soundNodes[key].gain.setTargetAtTime(val * maxGain, audioCtx.currentTime, 0.08);
+                }
+            });
+        }
+
+        bindVolume("volRain", "rain", 0.25);
+        bindVolume("volOcean", "ocean", 0.45);
+        bindVolume("volSpace", "space", 0.22);
+        bindVolume("volBrown", "brown", 0.35);
+
+        function playBellChime() {
+            ensureAudio();
+            const now = audioCtx.currentTime;
+            [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+                gain.gain.setValueAtTime(0.25, now + idx * 0.15);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.15 + 1.1);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.15);
+                osc.stop(now + idx * 0.15 + 1.15);
+            });
+        }
+
+        /* Pomodoro Zamanlayıcı Mantığı */
+        const CIRCUMFERENCE = 2 * Math.PI * 112;
+        const progressRing = document.getElementById("progressRing");
+        const timeText = document.getElementById("timeText");
+        const phaseLabel = document.getElementById("phaseLabel");
+        const startPauseBtn = document.getElementById("startPauseBtn");
+        const resetBtn = document.getElementById("resetBtn");
+
+        let totalSeconds = 25 * 60;
+        let remainingSeconds = totalSeconds;
+        let isRunning = false;
+        let timerInterval = null;
+        let currentModeMins = 25;
+
+        let stats = JSON.parse(localStorage.getItem("odak_stats") || '{"sessions":0,"minutes":0}');
+        document.getElementById("sessionCount").textContent = stats.sessions;
+        document.getElementById("totalMinutes").textContent = `${stats.minutes} dk`;
+
+        function updateDisplay() {
+            const mins = Math.floor(remainingSeconds / 60);
+            const secs = remainingSeconds % 60;
+            const formatted = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+            timeText.textContent = formatted;
+            document.title = `${formatted} — Odakİstasyonu`;
+
+            const ratio = remainingSeconds / totalSeconds;
+            progressRing.style.strokeDashoffset = CIRCUMFERENCE * (1 - ratio);
+        }
+
+        function stopTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            startPauseBtn.textContent = "▶ Başlat";
+            startPauseBtn.classList.remove("running");
+        }
+
+        startPauseBtn.addEventListener("click", () => {
+            ensureAudio();
+            if (isRunning) {
+                stopTimer();
+                return;
+            }
+            isRunning = true;
+            startPauseBtn.textContent = "⏸ Duraklat";
+            startPauseBtn.classList.add("running");
+
+            timerInterval = setInterval(() => {
+                if (remainingSeconds > 0) {
+                    remainingSeconds--;
+                    updateDisplay();
+                } else {
+                    stopTimer();
+                    playBellChime();
+                    if (currentModeMins === 25) {
+                        stats.sessions += 1;
+                        stats.minutes += 25;
+                        localStorage.setItem("odak_stats", JSON.stringify(stats));
+                        document.getElementById("sessionCount").textContent = stats.sessions;
+                        document.getElementById("totalMinutes").textContent = `${stats.minutes} dk`;
+                    }
+                    remainingSeconds = totalSeconds;
+                    updateDisplay();
+                }
+            }, 1000);
+        });
+
+        resetBtn.addEventListener("click", () => {
+            stopTimer();
+            remainingSeconds = totalSeconds;
+            updateDisplay();
+        });
+
+        document.querySelectorAll(".mode-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                stopTimer();
+                currentModeMins = Number(btn.dataset.mins);
+                totalSeconds = currentModeMins * 60;
+                remainingSeconds = totalSeconds;
+                phaseLabel.textContent = btn.dataset.label;
+                progressRing.style.stroke = currentModeMins === 25 ? "#38bdf8" : "#34d399";
+                updateDisplay();
+            });
+        });
+
+        /* Görev Listesi (LocalStorage) */
+        const taskForm = document.getElementById("taskForm");
+        const taskInput = document.getElementById("taskInput");
+        const taskList = document.getElementById("taskList");
+        let tasks = JSON.parse(localStorage.getItem("odak_tasks") || '[{"text":"GitHub projesini yayına al","done":false}]');
+
+        function saveAndRenderTasks() {
+            localStorage.setItem("odak_tasks", JSON.stringify(tasks));
+            taskList.innerHTML = "";
+            tasks.forEach((t, idx) => {
+                const row = document.createElement("div");
+                row.className = "task-row" + (t.done ? " done" : "");
+                row.innerHTML = `<span>${t.done ? "☑" : "☐"} ${t.text}</span><button class="del-task" title="Sil">✕</button>`;
+                row.querySelector("span").addEventListener("click", () => {
+                    tasks[idx].done = !tasks[idx].done;
+                    saveAndRenderTasks();
+                });
+                row.querySelector(".del-task").addEventListener("click", () => {
+                    tasks.splice(idx, 1);
+                    saveAndRenderTasks();
+                });
+                taskList.appendChild(row);
+            });
+        }
+
+        taskForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const val = taskInput.value.trim();
+            if (!val) return;
+            tasks.push({ text: val, done: false });
+            taskInput.value = "";
+            saveAndRenderTasks();
+        });
+
+        updateDisplay();
+        saveAndRenderTasks();
+    </script>
+</body>
+</html>
